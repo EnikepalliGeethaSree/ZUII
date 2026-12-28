@@ -1,0 +1,26 @@
+# Render Blueprint: one web service that serves the app and the API. Secrets are typed into Render, never stored here.
+services:
+  - type: web
+    name: zuii
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_VERSION, value: "24" }
+      - { key: NODE_ENV, value: production }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: GROQ_MODEL, value: openai/gpt-oss-120b }
+      - { key: FIREBASE_PROJECT_ID, sync: false }
+      - { key: FIREBASE_WEB_API_KEY, sync: false }
+      - { key: FIREBASE_WEB_APP_ID, sync: false }
+      - { key: FIREBASE_AUTH_DOMAIN, sync: false }
+      - { key: FIREBASE_SERVICE_ACCOUNT_JSON, sync: false }
+      - { key: GROQ_API_KEY, sync: false }
+      # Reminders. Make the pair with: npm run keys:push. CRON_SECRET is any long random text.
+      - { key: VAPID_PUBLIC_KEY, sync: false }
+      - { key: VAPID_PRIVATE_KEY, sync: false }
+      - { key: CRON_SECRET, generateValue: true }
+      # Later, with two separate production keys: GOOGLE_MAPS_SERVER_KEY, GOOGLE_MAPS_BROWSER_KEY. Then RAZORPAY_*.

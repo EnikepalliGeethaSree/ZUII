@@ -1,0 +1,71 @@
+@import 'tailwindcss';
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow-condensed/latin-600.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+
+@theme {
+  --color-asphalt: #0c0a09;
+  --color-tar: #151210;
+  --color-panel: #1e1a17;
+  --color-seam: #332d28;
+  --color-chalk: #f6f1eb;
+  --color-dust: #aca197;
+  --color-signal: #ff5a0a;
+  --color-ember: #ff8a4c;
+  --color-amber: #ffb547;
+  --color-moss: #86cf9a;
+  --color-flare: #ff7a70;
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-road: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html { color-scheme: dark; background: var(--color-asphalt); -webkit-tap-highlight-color: transparent; }
+  body { font-family: var(--font-sans); color: var(--color-chalk); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  h1, h2, h3 { font-family: var(--font-road); font-weight: 700; line-height: 1.02; text-wrap: balance; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: 0.45; }
+  :focus-visible { outline: 2px solid var(--color-ember); outline-offset: 2px; }
+  ::selection { background: var(--color-signal); color: var(--color-asphalt); }
+}
+@layer components {
+  .btn, .btn-primary, .btn-quiet, .btn-line { @apply inline-flex min-h-12 shrink-0 items-center whitespace-nowrap justify-center gap-2 rounded-lg px-5 text-[15px] font-semibold transition-[background-color,transform,color] duration-150 active:scale-[0.98]; }
+  .btn-primary { @apply bg-signal text-asphalt hover:bg-ember; }
+  .btn-quiet { @apply bg-panel text-chalk hover:bg-seam; }
+  .btn-line { @apply border border-seam text-chalk hover:border-dust; }
+  .chip { @apply inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-seam px-4 text-sm font-medium text-chalk transition-colors hover:border-dust; }
+  .chip-on { @apply border-signal bg-signal/15 text-ember; }
+  .field { @apply min-h-12 w-full rounded-lg border border-seam bg-tar px-4 text-base text-chalk placeholder:text-dust/80 focus:border-signal focus:outline-none; }
+  .num { font-family: var(--font-road); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .rail { scrollbar-width: none; @apply flex gap-3 overflow-x-auto; }
+  .rail::-webkit-scrollbar { display: none; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes sheet { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes drift { from { transform: scale(1.08); } }
+@keyframes dash { to { stroke-dashoffset: -28; } }
+.rise { animation: rise 0.4s var(--ease-out) backwards; }
+.fade { animation: fade 0.25s; }
+.drift { animation: drift 7s var(--ease-out) both; }
+.sheet { animation: sheet 0.32s var(--ease-out); }
+.roadline { stroke-dasharray: 16 12; animation: dash 0.7s linear infinite; }
+
+/* Dark treatment for OpenStreetMap's light tiles */
+.leaflet-container { background: #1a1714; font-family: var(--font-sans); }
+.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(0.35) brightness(0.92) contrast(0.88) sepia(0.12); }
+.leaflet-control-attribution { background: rgb(12 10 9 / 0.75) !important; color: var(--color-dust) !important; font-size: 10px; }
+.leaflet-control-attribution a { color: var(--color-dust) !important; }
+.leaflet-bar a { background: var(--color-panel) !important; color: var(--color-chalk) !important; border-color: var(--color-seam) !important; }
+.leaflet-container, .gm-host { isolation: isolate; }
+.pin { display: grid; place-items: center; border-radius: 999px; font: 700 14px var(--font-road); box-shadow: 0 0 0 3px rgb(12 10 9 / 0.85); }
+
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
+
+/* Indian scripts have marks above and below the line and longer words. Outside any layer, so it wins over size utilities. */
+html:not([lang='en']) :is(h1, h2, h3) { line-height: 1.35; }
+html:not([lang='en']) :is(.btn-primary, .btn-quiet, .btn-line) { white-space: normal; flex-shrink: 1; min-width: 0; line-height: 1.25; }
+html:not([lang='en']) :is(.btn-primary, .btn-quiet, .btn-line) svg { flex-shrink: 0; }

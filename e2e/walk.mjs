@@ -1,0 +1,55 @@
+/** Drives the built app through the main rider journey in Chrome. Usage: node e2e/walk.mjs [baseUrl] [screenshotDir] */
+import { chromium } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+const base = process.argv[2] ?? 'http://localhost:8787', dir = process.argv[3] ?? '.data/shots';
+mkdirSync(dir, { recursive: true });
+const b = await chromium.launch({ channel: 'chrome' });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, geolocation: { latitude: 12.9716, longitude: 77.5946 }, permissions: ['geolocation'], serviceWorkers: 'block' });
+const p = await ctx.newPage(), problems = [];
+p.on('pageerror', (e) => problems.push('page error: ' + e.message)); p.on('console', (m) => m.type() === 'error' && problems.push('console: ' + m.text().slice(0, 200)));
+let n = 0;
+const shot = async (name) => { await p.waitForTimeout(700); await p.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${name}.png` });
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 1) problems.push(`${name}: page scrolls sideways by ${over}px`); };
+const click = (name, o = {}) => p.getByRole('button', { name, ...o }).first().click();
+const ready = () => p.waitForFunction(() => !document.querySelector('.roadline'), null, { timeout: 90000 });
+
+await p.goto(base);
+await shot('welcome'); await click('Next'); await shot('welcome2'); await click('Next'); await click('Get started');
+await p.getByLabel('Name').fill('Arjun Rao'); await p.getByLabel('Email').fill(`walk${Date.now()}@example.com`); await p.getByLabel('Password').fill('ride-more-1'); await shot('signup'); await click('Create account');
+await p.getByLabel('City or town').fill('Bengaluru'); await click('Search'); await p.getByRole('button', { name: /Bengaluru/ }).first().click(); await shot('setup'); await click('Continue');
+await p.getByLabel('Brand').fill('Royal Enfield'); await p.getByLabel('Model').fill('Himalayan 450'); await click('Adventure'); await p.getByLabel(/Mileage/).fill('28'); await p.getByLabel(/Tank/).fill('17'); await shot('setup-bike'); await click('Continue');
+await click('Mountains'); await click('Peaceful'); await click('Regular rider'); await click('Start riding');
+await p.getByRole('heading', { name: /Where to next/ }).waitFor(); await p.waitForTimeout(3500); await shot('home');
+const box = () => p.getByLabel('Message ZUII');
+await box().fill('I want a peaceful mountain ride within 400 km'); await click('Send'); await p.waitForURL(/chat/, { timeout: 60000 }); await ready(); await p.waitForTimeout(1200); await shot('chat');
+if (!(await p.locator('main a[href*="/explore/"]').count())) problems.push('chat: no ride ideas were suggested');
+await box().fill('Plan a three-day trip to Coorg'); await click('Send'); await p.getByText(/is drafted/).waitFor({ timeout: 90000 }); await shot('chat-plan');
+await p.getByRole('link', { name: /Coorg/ }).last().click(); await p.waitForURL(/trips\//); await ready(); await p.waitForTimeout(1500); await shot('trip'); const trip = p.url().split('?')[0];
+await p.goto(trip + '?tab=itinerary'); await ready(); await p.waitForTimeout(800); await p.getByRole('heading', { name: 'Day 1' }).scrollIntoViewIfNeeded(); await p.mouse.wheel(0, 500); await shot('itinerary');
+await p.goto(trip + '?tab=map'); await ready(); await p.waitForTimeout(3500); await p.getByRole('tab', { name: 'Map' }).scrollIntoViewIfNeeded(); await p.mouse.wheel(0, 300); await shot("map");
+await click('Day 2'); await click('Fuel'); await p.getByText(/found within|None listed/).waitFor({ timeout: 90000 }); await shot('map-fuel');
+// Itinerary controls
+const settle = async () => { await p.getByRole('dialog').waitFor({ state: 'detached', timeout: 60000 }); await p.waitForTimeout(400); };
+await p.goto(trip + '?tab=itinerary'); await ready(); await p.getByRole('heading', { name: 'Day 1' }).waitFor();
+await p.getByRole('button', { name: /^Leave / }).first().click(); await p.getByLabel('Departure time').fill('05:30'); await shot('depart'); await click('Save', { exact: true }); await settle();
+await p.getByText('Leave 5:30 am').first().waitFor();
+await p.getByRole('button', { name: /^Change time at/ }).first().click(); await click('2h', { exact: true }); await shot('visit'); await click('Save', { exact: true }); await settle(); await shot('itinerary-edited');
+await p.getByRole('button', { name: 'Find or change stay' }).first().click(); await p.getByRole('dialog').getByText(/Choosing one|None listed|not responding/).waitFor({ timeout: 90000 }); await shot('stay');
+const stay = p.getByRole('button', { name: /^Stay at / }).first(); if (await stay.count()) { const name = (await stay.getAttribute('aria-label')).slice(8); await stay.click(); await settle(); if (!(await p.getByRole('heading', { name }).count())) problems.push('overnight stay did not move to ' + name); } else await click('Close');
+// Costs
+await p.goto(trip + '?tab=cost-estimate'); const total = p.getByTestId('trip-total'), money = async () => Number((await total.innerText()).replace(/\D/g, '')); await total.waitFor(); await p.waitForTimeout(1500); await shot('cost');
+const t0 = await money(); await click('Edit Fuel'); await p.getByLabel(/Price per litre/).fill('200'); await shot('cost-fuel'); await click('Save', { exact: true }); await settle(); if (!((await money()) > t0)) problems.push('cost did not rise with the fuel price');
+await click('More'); await p.getByText(/per person on average/).waitFor(); await click('Set a budget'); await p.getByLabel('Whole trip (₹)').fill('6000'); await click('Save', { exact: true }); await settle(); await p.getByText('Ways to bring it down').waitFor(); await shot('cost-over');
+const t1 = await money(); await p.getByRole('button', { name: /^Choose budget rooms/ }).click(); await p.waitForTimeout(1200); if (!((await money()) < t1)) problems.push('the suggestion did not lower the cost');
+await p.getByRole('button', { name: /^Rider 2/ }).click(); await p.getByRole('switch', { name: /Riding pillion/ }).click(); await shot('cost-rider'); await click('Save', { exact: true }); await settle();
+await click('Edit Tolls'); await p.getByLabel(/Amount for the whole trip/).fill('0'); await click('Save', { exact: true }); await settle(); await p.mouse.wheel(0, 900); await shot('cost-breakdown'); const agreed = await money();
+await click('Review and confirm'); await p.getByRole('dialog').getByText('₹').first().waitFor(); await shot('review'); if (!(await p.getByRole('dialog').innerText()).replace(/\D/g, ' ').includes(String(agreed).replace(/(\d)(?=(\d\d)?\d{3}$)/, '$1 '))) problems.push('review shows a different total');
+await click('Confirm trip', { exact: true }); await p.getByRole('button', { name: 'Start riding' }).waitFor(); await click('Download'); await shot('download'); await click('Close');
+await p.goto(trip + '?tab=checklist'); await ready(); await p.getByRole('checkbox', { name: 'Helmet' }).click(); await p.mouse.wheel(0, 400); await shot('checklist');
+await click('Start riding'); await p.getByRole('heading', { name: /Day 1/ }).waitFor(); await shot('preride'); await click('Start day 1'); await p.waitForTimeout(3500); await shot('ride');
+await click('Visited it'); await p.waitForTimeout(1200); await click('Leave riding mode'); await click('Finish'); await shot('finish'); await click('Finish trip'); await p.getByText('Checkpoints reached').waitFor(); await shot('journal');
+await p.goto(base + '/explore'); await ready(); await p.waitForTimeout(2500); await shot('explore'); await click('Visited'); await p.getByText('Travel').first().waitFor({ timeout: 3000 }).catch(() => {}); await shot('visited');
+await p.goto(base + '/explore/munnar'); await ready(); await p.waitForTimeout(2000); await shot('destination'); await click('Plan this ride'); await shot('plan-sheet'); await click('Close');
+await p.goto(base + '/profile'); await p.waitForTimeout(1200); await shot('profile'); await p.goto(base + '/emergency'); await shot('emergency');
+await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(base); await p.waitForTimeout(3000); await shot('desk-home'); await p.goto(trip); await ready(); await p.waitForTimeout(1500); await shot('desk-trip'); await p.goto(trip + '?tab=cost-estimate'); await p.waitForTimeout(2500); await shot('desk-cost'); await p.goto(trip + '?tab=itinerary'); await p.waitForTimeout(2000); await shot('desk-itinerary'); await p.goto(base + '/explore'); await ready(); await p.waitForTimeout(2500); await shot('desk-explore');
+console.log(problems.length ? 'PROBLEMS\n' + [...new Set(problems)].join('\n') : 'Walk finished with no errors'); await b.close(); process.exit(problems.length ? 1 : 0);

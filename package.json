@@ -1,0 +1,35 @@
+{
+  "name": "zuii",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c yellow,red \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w web && npm run build -w server && npm run check:keys",
+    "keys:push": "node scripts/push-keys.mjs",
+    "check:keys": "node scripts/check-keys.mjs",
+    "preview": "node --env-file-if-exists=.env server/dist/server.mjs --serve",
+    "start": "node --env-file-if-exists=.env.production server/dist/server.mjs --production",
+    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p web --noEmit",
+    "test": "vitest run",
+    "test:live": "tsx scripts/live-check.ts",
+    "data:build": "tsx scripts/build-destinations.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
